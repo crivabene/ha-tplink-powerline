@@ -213,6 +213,14 @@ class EncryptedDevice:
     def _reply(self, method, url, payload: dict) -> AiohttpClientMockResponse:
         return _response(method, url, json.dumps({"data": self._aes.encrypt(json.dumps(payload))}))
 
+    def _conflict(self, method, url, signed: dict) -> AiohttpClientMockResponse:
+        """Login refused: someone is logged in. Encrypted with the key this login sent; the
+        open session keeps its own."""
+        other = EncryptedClient(None, ENCRYPTED_HOST, "")
+        other._key, other._iv = signed["k"], signed["i"]
+        refusal = json.dumps({"success": False, "errorcode": "user conflict"})
+        return _response(method, url, json.dumps({"data": other.encrypt(refusal)}))
+
     async def __call__(self, method, url, data):
         if self.restarting:
             return AiohttpClientMockResponse(method, url, exc=aiohttp.ServerDisconnectedError())
@@ -238,7 +246,7 @@ class EncryptedDevice:
         if path == "/login?form=login":
             if self._logged_in:
                 # One admin session at a time, as on the real adapter
-                return self._reply(method, url, {"success": False, "errorcode": "user conflict"})
+                return self._conflict(method, url, signed)
             self._aes._key, self._aes._iv = signed["k"], signed["i"]
             if self.login_error:
                 return self._reply(method, url, {"success": False, "errorcode": self.login_error})

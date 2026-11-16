@@ -16,6 +16,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 from custom_components.tplink_powerline.api import (
     EncryptedClient,
     LegacyClient,
+    PowerlineBusyError,
     PowerlineError,
     PowerlineUpgradingError,
     guest_settings,
@@ -716,4 +717,5 @@ async def test_busy_web_ui_does_not_back_off(hass, encrypted_entry_factory, encr
     encrypted_device._logged_in = True  # someone else logged in to the web page
     for _ in range(3):
         await firmware.async_refresh()
+        assert isinstance(firmware.last_exception.__cause__, PowerlineBusyError)
     assert firmware._next_retry() == 900
